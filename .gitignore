@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build and test output
+coverage/
+dist/
+build/
+.expo/
+web-build/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Operating system and editor files
+.DS_Store
+.idea/
+.vscode/
