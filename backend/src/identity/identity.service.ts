@@ -1,12 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { randomBytes, scrypt } from 'node:crypto';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { RegisterUserDto } from './dto/register-user.dto.js';
-
-interface StoredUser {
-  name: string;
-  email: string;
-  passwordHash: string;
-}
 
 interface RegisteredUserResponse {
   name: string;
@@ -15,32 +10,34 @@ interface RegisteredUserResponse {
 
 @Injectable()
 export class IdentityService {
-  private readonly usersByEmail = new Map<string, StoredUser>();
-  private readonly pendingRegistrations = new Set<string>();
+  constructor(private readonly prisma: PrismaService) {}
 
   async register(
     registerUserDto: RegisterUserDto,
   ): Promise<RegisteredUserResponse> {
     const email = registerUserDto.email;
-
-    if (this.usersByEmail.has(email) || this.pendingRegistrations.has(email)) {
-      throw new ConflictException('Este e-mail já está cadastrado.');
-    }
-
-    this.pendingRegistrations.add(email);
+    const passwordHash = await this.hashPassword(registerUserDto.password);
 
     try {
-      const passwordHash = await this.hashPassword(registerUserDto.password);
-      this.usersByEmail.set(email, {
+      await this.prisma.db.orm.public.User.create({
         name: registerUserDto.name,
         email,
         passwordHash,
       });
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'sqlState' in error &&
+        error.sqlState === '23505'
+      ) {
+        throw new ConflictException('Este e-mail já está cadastrado.');
+      }
 
-      return { name: registerUserDto.name, email };
-    } finally {
-      this.pendingRegistrations.delete(email);
+      throw error;
     }
+
+    return { name: registerUserDto.name, email };
   }
 
   private hashPassword(password: string): Promise<string> {

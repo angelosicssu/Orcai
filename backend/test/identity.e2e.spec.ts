@@ -1,12 +1,15 @@
 import { ValidationPipe } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
 
 describe('POST /identity/register', () => {
   let app: INestApplication;
+  const testEmails: string[] = [];
 
   beforeAll(async () => {
     app = await NestFactory.create(AppModule, { logger: false });
@@ -21,18 +24,24 @@ describe('POST /identity/register', () => {
   });
 
   afterAll(async () => {
+    const prisma = app.get(PrismaService);
+    for (const email of testEmails) {
+      await prisma.db.orm.public.User.where({ email }).deleteFirst();
+    }
     await app.close();
   });
 
   it('registers a user and normalizes name and email', async () => {
     const password = 'senha-forte-123';
+    const email = `ana-${randomUUID()}@example.com`;
+    testEmails.push(email);
     const response = await request(app.getHttpServer())
       .post('/identity/register')
-      .send({ name: '  Ana  ', email: ' ANA@EXAMPLE.COM ', password })
+      .send({ name: '  Ana  ', email: ` ${email.toUpperCase()} `, password })
       .expect('Content-Type', /json/)
       .expect(201);
 
-    expect(response.body).toEqual({ name: 'Ana', email: 'ana@example.com' });
+    expect(response.body).toEqual({ name: 'Ana', email });
     expect(Object.keys(response.body).sort()).toEqual(['email', 'name']);
     expect(JSON.stringify(response.body)).not.toContain(password);
     expect(JSON.stringify(response.body)).not.toMatch(/[a-f0-9]{32}:[a-f0-9]{128}/);
@@ -58,12 +67,18 @@ describe('POST /identity/register', () => {
   });
 
   it('rejects a duplicate email even when casing and surrounding spaces differ', async () => {
-    const payload = { name: 'Ana', email: 'dup@example.com', password: 'senha-forte-123' };
+    const email = `dup-${randomUUID()}@example.com`;
+    testEmails.push(email);
+    const payload = { name: 'Ana', email, password: 'senha-forte-123' };
     await request(app.getHttpServer()).post('/identity/register').send(payload).expect(201);
 
     const response = await request(app.getHttpServer())
       .post('/identity/register')
-      .send({ ...payload, name: 'Outra pessoa', email: ' DUP@EXAMPLE.COM ' })
+      .send({
+        ...payload,
+        name: 'Outra pessoa',
+        email: ` ${email.toUpperCase()} `,
+      })
       .expect(409);
 
     expect(response.body).toMatchObject({ statusCode: 409 });

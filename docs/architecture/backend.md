@@ -6,7 +6,7 @@ Registrar a organização lógica aprovada para a API do Orçaí. Este documento
 
 ## Base tecnológica
 
-O backend usa Node.js 24 LTS, TypeScript, NestJS 12, PostgreSQL, Prisma ORM 7, REST e OpenAPI. Vitest e Supertest fazem parte da stack aprovada. Compatibilidade e documentação oficial devem ser verificadas antes de introduzir dependências ou mudar versões principais.
+O backend usa Node.js 24 LTS, TypeScript, NestJS 12, PostgreSQL 19 e Prisma ORM 8, REST e OpenAPI. Vitest e Supertest fazem parte da stack aprovada. O Prisma ORM 8 usa contratos de dados e o runtime PostgreSQL; sua configuração CLI fica em `backend/prisma.config.ts`, e o contrato gerado é mantido em `backend/src/prisma/` para inclusão no build.
 
 ## Monólito modular
 
