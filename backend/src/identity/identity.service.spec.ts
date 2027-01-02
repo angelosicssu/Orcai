@@ -2,14 +2,15 @@ import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { RegisterUserDto } from './dto/register-user.dto.js';
 import { IdentityService } from './identity.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  UserEmailAlreadyExistsError,
+  type UserRepository,
+} from './user.repository.js';
 
 function createService(create: ReturnType<typeof vi.fn>): IdentityService {
-  const prisma = {
-    db: { orm: { public: { User: { create } } } },
-  } as unknown as PrismaService;
+  const users = { create } as unknown as UserRepository;
 
-  return new IdentityService(prisma);
+  return new IdentityService(users);
 }
 
 describe('IdentityService', () => {
@@ -40,13 +41,10 @@ describe('IdentityService', () => {
   });
 
   it('rejects a second registration with the same email', async () => {
-    const uniqueViolation = Object.assign(new Error('duplicate key'), {
-      sqlState: '23505',
-    });
     const create = vi
       .fn()
       .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(uniqueViolation);
+      .mockRejectedValueOnce(new UserEmailAlreadyExistsError());
     const service = createService(create);
     const user = {
       name: 'Ana',
@@ -66,9 +64,7 @@ describe('IdentityService', () => {
   });
 
   it('propagates database errors that are not unique violations', async () => {
-    const databaseError = Object.assign(new Error('database unavailable'), {
-      sqlState: '08006',
-    });
+    const databaseError = new Error('database unavailable');
     const service = createService(vi.fn().mockRejectedValue(databaseError));
 
     await expect(

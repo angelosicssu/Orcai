@@ -1,7 +1,11 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { randomBytes, scrypt } from 'node:crypto';
-import { PrismaService } from '../prisma/prisma.service.js';
 import { RegisterUserDto } from './dto/register-user.dto.js';
+import {
+  USER_REPOSITORY,
+  UserEmailAlreadyExistsError,
+  type UserRepository,
+} from './user.repository.js';
 
 interface RegisteredUserResponse {
   name: string;
@@ -10,7 +14,9 @@ interface RegisteredUserResponse {
 
 @Injectable()
 export class IdentityService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(USER_REPOSITORY) private readonly users: UserRepository,
+  ) {}
 
   async register(
     registerUserDto: RegisterUserDto,
@@ -19,18 +25,13 @@ export class IdentityService {
     const passwordHash = await this.hashPassword(registerUserDto.password);
 
     try {
-      await this.prisma.db.orm.public.User.create({
+      await this.users.create({
         name: registerUserDto.name,
         email,
         passwordHash,
       });
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'sqlState' in error &&
-        error.sqlState === '23505'
-      ) {
+      if (error instanceof UserEmailAlreadyExistsError) {
         throw new ConflictException('Este e-mail já está cadastrado.');
       }
 
