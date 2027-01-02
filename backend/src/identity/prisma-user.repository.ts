@@ -31,4 +31,8 @@ export class PrismaUserRepository implements UserRepository {
   findByEmail(email: string): Promise<UserRecord | null> {
     return this.prisma.db.orm.public.User.first({ email });
   }
+
+  findById(id: string): Promise<UserRecord | null> {
+    return this.prisma.db.orm.public.User.first({ id });
+  }
 }

@@ -18,6 +18,7 @@ export interface UserRecord {
 export interface UserRepository {
   create(input: CreateUserInput): Promise<void>;
   findByEmail(email: string): Promise<UserRecord | null>;
+  findById(id: string): Promise<UserRecord | null>;
 }
 
 export class UserEmailAlreadyExistsError extends Error {
